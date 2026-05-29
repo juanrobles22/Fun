@@ -1,0 +1,1240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GroupTrak — Live Party Tracking</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#0a0c10;
+  --surface:#12151c;
+  --surface2:#1a1e28;
+  --surface3:#222738;
+  --border:#2a3045;
+  --border2:#3a4560;
+  --accent:#00e5a0;
+  --accent2:#00b87a;
+  --accent-dim:rgba(0,229,160,0.12);
+  --accent-dim2:rgba(0,229,160,0.25);
+  --danger:#ff4d6a;
+  --danger-dim:rgba(255,77,106,0.15);
+  --warning:#ffa940;
+  --warning-dim:rgba(255,169,64,0.15);
+  --info:#4d9fff;
+  --info-dim:rgba(77,159,255,0.15);
+  --text:#e8eaf0;
+  --text2:#8892a4;
+  --text3:#545e72;
+  --radius:12px;
+  --radius-sm:8px;
+  --radius-lg:16px;
+  --mono:'Space Mono',monospace;
+  --sans:'DM Sans',sans-serif;
+}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
+
+/* SCREENS */
+.screen{display:none;min-height:100vh;}
+.screen.active{display:flex;}
+
+/* ── LANDING ── */
+#screen-landing{flex-direction:column;align-items:center;justify-content:center;padding:2rem;position:relative;overflow:hidden;}
+.grid-bg{position:absolute;inset:0;background-image:linear-gradient(rgba(0,229,160,0.04) 1px,transparent 1px),linear-gradient(90deg,rgba(0,229,160,0.04) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;}
+.logo-mark{font-family:var(--mono);font-size:11px;color:var(--accent);letter-spacing:3px;text-transform:uppercase;margin-bottom:1.5rem;opacity:0.8;}
+.hero-title{font-size:clamp(2.5rem,6vw,4.5rem);font-weight:700;text-align:center;line-height:1.05;margin-bottom:1rem;}
+.hero-title span{color:var(--accent);}
+.hero-sub{color:var(--text2);text-align:center;max-width:480px;font-size:1.05rem;line-height:1.6;margin-bottom:3rem;}
+.landing-actions{display:flex;gap:1rem;flex-wrap:wrap;justify-content:center;}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:12px 24px;border-radius:var(--radius-sm);font-family:var(--sans);font-size:0.95rem;font-weight:500;border:none;cursor:pointer;transition:all 0.15s;}
+.btn-primary{background:var(--accent);color:#0a0c10;}
+.btn-primary:hover{background:var(--accent2);transform:translateY(-1px);}
+.btn-secondary{background:var(--surface2);color:var(--text);border:1px solid var(--border2);}
+.btn-secondary:hover{background:var(--surface3);border-color:var(--accent);color:var(--accent);}
+.btn-danger{background:var(--danger-dim);color:var(--danger);border:1px solid rgba(255,77,106,0.3);}
+.btn-danger:hover{background:rgba(255,77,106,0.25);}
+.btn-sm{padding:7px 14px;font-size:0.82rem;}
+.btn-icon{width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:var(--radius-sm);background:var(--surface2);border:1px solid var(--border);color:var(--text2);cursor:pointer;font-size:1rem;transition:all 0.15s;}
+.btn-icon:hover{border-color:var(--border2);color:var(--text);}
+.btn-icon.active{background:var(--accent-dim);border-color:var(--accent);color:var(--accent);}
+.btn-icon.danger-active{background:var(--danger-dim);border-color:var(--danger);color:var(--danger);}
+
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.75);display:none;align-items:center;justify-content:center;z-index:1000;padding:1rem;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius-lg);padding:2rem;width:100%;max-width:440px;}
+.modal h2{font-size:1.25rem;font-weight:600;margin-bottom:0.35rem;}
+.modal p{color:var(--text2);font-size:0.9rem;margin-bottom:1.5rem;line-height:1.5;}
+.form-group{margin-bottom:1.25rem;}
+label{display:block;font-size:0.82rem;font-weight:500;color:var(--text2);margin-bottom:6px;letter-spacing:0.3px;}
+input[type=text],input[type=color]{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 14px;color:var(--text);font-family:var(--sans);font-size:0.95rem;outline:none;transition:border-color 0.15s;}
+input[type=text]:focus{border-color:var(--accent);}
+input[type=color]{height:42px;padding:4px 8px;cursor:pointer;}
+.modal-actions{display:flex;gap:0.75rem;justify-content:flex-end;margin-top:1.75rem;}
+.code-display{font-family:var(--mono);font-size:1.8rem;font-weight:700;color:var(--accent);text-align:center;letter-spacing:0.15em;background:var(--accent-dim);border:1px solid var(--accent-dim2);border-radius:var(--radius-sm);padding:1rem;margin-bottom:0.5rem;}
+.code-hint{text-align:center;font-size:0.8rem;color:var(--text3);}
+
+/* ── MAIN APP ── */
+#screen-app{flex-direction:column;}
+.app-header{background:var(--surface);border-bottom:1px solid var(--border);padding:0.75rem 1.25rem;display:flex;align-items:center;gap:12px;flex-shrink:0;}
+.app-header .group-name{font-weight:600;font-size:1rem;flex:1;}
+.app-header .group-code{font-family:var(--mono);font-size:0.75rem;color:var(--text3);background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:3px 8px;}
+.pulse-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:pulse 2s ease-in-out infinite;flex-shrink:0;}
+@keyframes pulse{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(0,229,160,0.4);}50%{opacity:0.8;box-shadow:0 0 0 6px rgba(0,229,160,0);}}
+
+.app-body{display:flex;flex:1;overflow:hidden;height:calc(100vh - 57px);}
+
+/* SIDEBAR */
+.sidebar{width:280px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;overflow:hidden;}
+.sidebar-section{padding:1rem;border-bottom:1px solid var(--border);}
+.sidebar-section-title{font-size:0.72rem;font-weight:600;letter-spacing:0.8px;text-transform:uppercase;color:var(--text3);margin-bottom:0.75rem;}
+.member-list{display:flex;flex-direction:column;gap:6px;overflow-y:auto;}
+.member-card{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--radius-sm);background:var(--surface2);border:1px solid var(--border);cursor:pointer;transition:all 0.15s;position:relative;}
+.member-card:hover{border-color:var(--border2);}
+.member-card.selected{border-color:var(--accent);background:var(--accent-dim);}
+.member-card.is-me{border-color:rgba(0,229,160,0.3);}
+.avatar{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:0.8rem;font-weight:700;flex-shrink:0;}
+.member-info{flex:1;min-width:0;}
+.member-name{font-size:0.88rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.member-status{font-size:0.73rem;color:var(--text3);display:flex;align-items:center;gap:4px;margin-top:1px;}
+.status-icons{display:flex;gap:4px;flex-shrink:0;}
+.status-icon{font-size:0.75rem;opacity:0.5;}
+.status-icon.on{opacity:1;color:var(--accent);}
+.status-icon.danger{opacity:1;color:var(--danger);}
+.online-badge{width:8px;height:8px;border-radius:50%;background:var(--accent);flex-shrink:0;}
+.offline-badge{width:8px;height:8px;border-radius:50%;background:var(--text3);flex-shrink:0;}
+.admin-crown{font-size:0.7rem;color:var(--warning);margin-left:2px;}
+
+/* MY CONTROLS */
+.my-controls{padding:1rem;}
+.controls-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.control-btn{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 6px;border-radius:var(--radius-sm);background:var(--surface2);border:1px solid var(--border);cursor:pointer;transition:all 0.15s;font-family:var(--sans);color:var(--text2);font-size:0.72rem;}
+.control-btn .icon{font-size:1.2rem;}
+.control-btn:hover{border-color:var(--border2);color:var(--text);}
+.control-btn.on{background:var(--accent-dim);border-color:var(--accent);color:var(--accent);}
+.control-btn.danger{background:var(--danger-dim);border-color:var(--danger);color:var(--danger);}
+
+/* MAP AREA */
+.map-container{flex:1;position:relative;background:var(--bg);overflow:hidden;}
+#map{width:100%;height:100%;}
+
+/* PANELS overlay */
+.panel-overlay{position:absolute;top:12px;right:12px;bottom:12px;width:320px;display:flex;flex-direction:column;gap:10px;overflow-y:auto;pointer-events:none;}
+.panel-overlay>*{pointer-events:all;}
+.panel{background:rgba(18,21,28,0.93);border:1px solid var(--border2);border-radius:var(--radius);padding:1rem;backdrop-filter:blur(12px);}
+.panel-title{font-size:0.78rem;font-weight:600;letter-spacing:0.6px;text-transform:uppercase;color:var(--text3);margin-bottom:0.75rem;display:flex;align-items:center;justify-content:space-between;}
+.panel-close{cursor:pointer;color:var(--text3);font-size:0.8rem;line-height:1;background:none;border:none;color:var(--text3);padding:2px;}
+.panel-close:hover{color:var(--text);}
+
+/* MEMBER DETAIL */
+.member-detail-header{display:flex;align-items:center;gap:12px;margin-bottom:1rem;padding-bottom:1rem;border-bottom:1px solid var(--border);}
+.member-detail-avatar{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1rem;font-weight:700;}
+.member-detail-name{font-weight:600;font-size:1rem;}
+.member-detail-role{font-size:0.78rem;color:var(--text3);margin-top:2px;}
+.stat-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid rgba(42,48,69,0.5);font-size:0.85rem;}
+.stat-row:last-child{border-bottom:none;}
+.stat-label{color:var(--text2);}
+.stat-val{font-family:var(--mono);font-size:0.82rem;color:var(--text);}
+.stat-val.green{color:var(--accent);}
+.stat-val.red{color:var(--danger);}
+.stat-val.warn{color:var(--warning);}
+.battery-bar{width:60px;height:8px;background:var(--surface3);border-radius:4px;overflow:hidden;display:inline-block;vertical-align:middle;}
+.battery-fill{height:100%;border-radius:4px;transition:width 0.5s;}
+
+/* MEDIA PANEL */
+.media-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.media-cell{aspect-ratio:4/3;background:var(--surface3);border-radius:var(--radius-sm);position:relative;overflow:hidden;border:1px solid var(--border);}
+.media-cell video,.media-cell canvas{width:100%;height:100%;object-fit:cover;}
+.media-cell-label{position:absolute;bottom:6px;left:6px;right:6px;font-size:0.7rem;color:#fff;font-weight:500;text-shadow:0 1px 4px rgba(0,0,0,0.8);}
+.no-feed{display:flex;align-items:center;justify-content:center;height:100%;color:var(--text3);font-size:0.8rem;flex-direction:column;gap:4px;}
+.no-feed .icon{font-size:1.5rem;opacity:0.4;}
+
+/* AUDIO VIZ */
+.audio-row{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid rgba(42,48,69,0.5);}
+.audio-row:last-child{border-bottom:none;}
+.audio-name{font-size:0.82rem;flex:1;}
+.audio-bars{display:flex;gap:2px;align-items:flex-end;height:20px;}
+.audio-bar{width:3px;background:var(--accent);border-radius:2px;opacity:0.3;transition:height 0.1s;}
+.audio-bar.active{opacity:1;}
+.muted-lbl{font-size:0.72rem;color:var(--text3);}
+
+/* POLLS */
+.poll-card{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;margin-bottom:8px;}
+.poll-card:last-child{margin-bottom:0;}
+.poll-question{font-size:0.88rem;font-weight:500;margin-bottom:8px;line-height:1.4;}
+.poll-subject{font-size:0.78rem;color:var(--info);margin-bottom:8px;}
+.poll-options{display:flex;gap:6px;margin-bottom:8px;}
+.poll-vote-btn{flex:1;padding:6px;border-radius:6px;font-size:0.8rem;font-family:var(--sans);cursor:pointer;border:1px solid var(--border2);background:var(--surface3);color:var(--text);transition:all 0.15s;}
+.poll-vote-btn:hover{border-color:var(--accent);color:var(--accent);}
+.poll-vote-btn.voted-yes{background:var(--accent-dim);border-color:var(--accent);color:var(--accent);}
+.poll-vote-btn.voted-no{background:var(--danger-dim);border-color:var(--danger);color:var(--danger);}
+.poll-results{height:6px;background:var(--surface3);border-radius:3px;overflow:hidden;margin-bottom:4px;}
+.poll-results-bar{height:100%;background:var(--accent);border-radius:3px;transition:width 0.4s;}
+.poll-meta{font-size:0.72rem;color:var(--text3);display:flex;justify-content:space-between;}
+.poll-status{font-size:0.72rem;font-weight:600;}
+.poll-status.passed{color:var(--accent);}
+.poll-status.failed{color:var(--danger);}
+.poll-status.pending{color:var(--warning);}
+.new-poll-form{margin-top:10px;padding-top:10px;border-top:1px solid var(--border);}
+.new-poll-form select{width:100%;background:var(--surface3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 10px;color:var(--text);font-family:var(--sans);font-size:0.85rem;outline:none;margin-bottom:8px;}
+.new-poll-form select option{background:var(--surface3);}
+
+/* TOASTS */
+#toast-container{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:9999;display:flex;flex-direction:column;gap:8px;pointer-events:none;}
+.toast{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius-sm);padding:10px 16px;font-size:0.85rem;color:var(--text);white-space:nowrap;animation:slideIn 0.2s ease;pointer-events:all;display:flex;align-items:center;gap:8px;}
+.toast.success{border-color:var(--accent);color:var(--accent);}
+.toast.danger{border-color:var(--danger);color:var(--danger);}
+.toast.info{border-color:var(--info);color:var(--info);}
+@keyframes slideIn{from{opacity:0;transform:translateY(-8px);}to{opacity:1;transform:translateY(0);}}
+@keyframes slideOut{to{opacity:0;transform:translateY(-8px);}}
+
+/* MAP MARKERS */
+.map-marker{position:absolute;transform:translate(-50%,-50%);cursor:pointer;transition:all 0.5s ease;}
+.map-marker .marker-dot{width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,0.3);position:relative;z-index:2;}
+.map-marker .marker-pulse{position:absolute;top:50%;left:50%;width:16px;height:16px;border-radius:50%;transform:translate(-50%,-50%);animation:markerPulse 2.5s ease-out infinite;z-index:1;}
+@keyframes markerPulse{0%{opacity:0.6;transform:translate(-50%,-50%) scale(1);}100%{opacity:0;transform:translate(-50%,-50%) scale(3.5);}}
+.map-marker .marker-label{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:rgba(18,21,28,0.9);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:3px 8px;font-size:0.72rem;font-weight:500;white-space:nowrap;color:#fff;}
+.map-marker .marker-label::after{content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);border:4px solid transparent;border-top-color:rgba(18,21,28,0.9);}
+.map-marker.me-marker .marker-dot{border-color:#fff;box-shadow:0 0 0 3px rgba(0,229,160,0.4);}
+.trail-dot{position:absolute;width:5px;height:5px;border-radius:50%;transform:translate(-50%,-50%);opacity:0.4;pointer-events:none;}
+
+/* MAP CANVAS */
+#map-canvas{position:absolute;inset:0;width:100%;height:100%;}
+.map-controls{position:absolute;bottom:12px;left:12px;display:flex;flex-direction:column;gap:6px;}
+.map-control-btn{width:36px;height:36px;background:rgba(18,21,28,0.9);border:1px solid var(--border2);border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text2);font-size:1rem;transition:all 0.15s;backdrop-filter:blur(8px);}
+.map-control-btn:hover{color:var(--accent);border-color:var(--accent);}
+
+/* PERMISSION REQUEST BANNER */
+.permission-banner{background:var(--warning-dim);border:1px solid rgba(255,169,64,0.4);border-radius:var(--radius-sm);padding:10px 14px;font-size:0.85rem;color:var(--warning);display:flex;align-items:center;gap:10px;margin-bottom:8px;}
+.permission-banner .btn-sm{margin-left:auto;flex-shrink:0;}
+
+/* FORCE OFF REQUEST */
+.force-off-notice{background:var(--danger-dim);border:1px solid rgba(255,77,106,0.3);border-radius:var(--radius-sm);padding:8px 12px;font-size:0.82rem;color:var(--danger);margin-top:6px;}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:4px;height:4px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+
+/* TABS */
+.tab-bar{display:flex;border-bottom:1px solid var(--border);}
+.tab{flex:1;padding:8px;text-align:center;font-size:0.75rem;font-weight:500;color:var(--text3);cursor:pointer;border-bottom:2px solid transparent;transition:all 0.15s;margin-bottom:-1px;}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent);}
+.tab:hover:not(.active){color:var(--text2);}
+.tab-content{display:none;flex:1;overflow-y:auto;}
+.tab-content.active{display:block;}
+
+.sidebar-inner{flex:1;overflow:hidden;display:flex;flex-direction:column;}
+
+/* RESPONSIVE */
+@media(max-width:700px){
+  .sidebar{width:100%;height:220px;border-right:none;border-bottom:1px solid var(--border);}
+  .app-body{flex-direction:column;}
+  .panel-overlay{position:fixed;top:auto;bottom:0;left:0;right:0;width:100%;height:60vh;border-radius:var(--radius-lg) var(--radius-lg) 0 0;z-index:100;}
+}
+
+/* LEAFLET */
+.leaflet-container{background:#0d1018!important;}
+.leaflet-tile{filter:brightness(0.8) saturate(0.7);}
+.leaflet-control-attribution{background:rgba(10,12,16,0.7)!important;color:var(--text3)!important;}
+.leaflet-control-attribution a{color:var(--text3)!important;}
+</style>
+</head>
+<body>
+
+<!-- TOAST CONTAINER -->
+<div id="toast-container"></div>
+
+<!-- ════════════════════════════════════════════
+     SCREEN: LANDING
+════════════════════════════════════════════ -->
+<div id="screen-landing" class="screen active">
+  <div class="grid-bg"></div>
+  <div style="font-family:'Space Mono',monospace;font-size:10px;letter-spacing:4px;color:var(--accent);text-transform:uppercase;margin-bottom:2rem;opacity:0.7;">GROUP TRAK ▸ LIVE</div>
+  <h1 class="hero-title">Track your crew<br><span>in real time</span></h1>
+  <p class="hero-sub">Create a private group, invite friends, and track each other live — location, battery, mic, camera, and more. You control what's shared.</p>
+  <div class="landing-actions">
+    <button class="btn btn-primary" onclick="openModal('create')">⊕ Create Group</button>
+    <button class="btn btn-secondary" onclick="openModal('join')">→ Join Group</button>
+  </div>
+  <div style="margin-top:3rem;display:flex;gap:2rem;flex-wrap:wrap;justify-content:center;">
+    <div style="text-align:center;">
+      <div style="font-size:1.5rem;margin-bottom:4px;">📍</div>
+      <div style="font-size:0.78rem;color:var(--text3);">Live GPS</div>
+    </div>
+    <div style="text-align:center;">
+      <div style="font-size:1.5rem;margin-bottom:4px;">🎙</div>
+      <div style="font-size:0.78rem;color:var(--text3);">Group Audio</div>
+    </div>
+    <div style="text-align:center;">
+      <div style="font-size:1.5rem;margin-bottom:4px;">📹</div>
+      <div style="font-size:0.78rem;color:var(--text3);">Live Cam</div>
+    </div>
+    <div style="text-align:center;">
+      <div style="font-size:1.5rem;margin-bottom:4px;">🗳</div>
+      <div style="font-size:0.78rem;color:var(--text3);">Vote to unlock</div>
+    </div>
+    <div style="text-align:center;">
+      <div style="font-size:1.5rem;margin-bottom:4px;">🔋</div>
+      <div style="font-size:0.78rem;color:var(--text3);">Battery monitor</div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════
+     MODALS
+════════════════════════════════════════════ -->
+<!-- CREATE GROUP -->
+<div id="modal-create" class="modal-overlay">
+  <div class="modal">
+    <h2>Create a Group</h2>
+    <p>You'll be the admin. Share the group code with people you want to track together.</p>
+    <div class="form-group">
+      <label>Your Name</label>
+      <input type="text" id="create-name" placeholder="e.g. Alex" maxlength="20">
+    </div>
+    <div class="form-group">
+      <label>Group Name</label>
+      <input type="text" id="create-group" placeholder="e.g. Festival Crew" maxlength="24">
+    </div>
+    <div class="form-group">
+      <label>Your Color</label>
+      <input type="color" id="create-color" value="#00e5a0">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('create')">Cancel</button>
+      <button class="btn btn-primary" onclick="createGroup()">Create →</button>
+    </div>
+  </div>
+</div>
+
+<!-- JOIN GROUP -->
+<div id="modal-join" class="modal-overlay">
+  <div class="modal">
+    <h2>Join a Group</h2>
+    <p>Enter the 6-digit code shared by your group admin.</p>
+    <div class="form-group">
+      <label>Your Name</label>
+      <input type="text" id="join-name" placeholder="e.g. Taylor" maxlength="20">
+    </div>
+    <div class="form-group">
+      <label>Group Code</label>
+      <input type="text" id="join-code" placeholder="ABC123" maxlength="6" style="text-transform:uppercase;letter-spacing:0.2em;font-family:var(--mono);" oninput="this.value=this.value.toUpperCase()">
+    </div>
+    <div class="form-group">
+      <label>Your Color</label>
+      <input type="color" id="join-color" value="#4d9fff">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('join')">Cancel</button>
+      <button class="btn btn-primary" onclick="joinGroup()">Join →</button>
+    </div>
+  </div>
+</div>
+
+<!-- CODE SHARE MODAL -->
+<div id="modal-code" class="modal-overlay">
+  <div class="modal" style="text-align:center;">
+    <h2 style="margin-bottom:0.5rem;">Group Created! 🎉</h2>
+    <p>Share this code so others can join your group.</p>
+    <div class="code-display" id="display-code">------</div>
+    <div class="code-hint">Code expires when all members leave</div>
+    <div style="margin-top:1.5rem;">
+      <button class="btn btn-primary" onclick="closeModal('code');showApp();" style="width:100%;">Enter Group →</button>
+    </div>
+  </div>
+</div>
+
+<!-- FORCE OFF REQUEST MODAL -->
+<div id="modal-forceoff" class="modal-overlay">
+  <div class="modal">
+    <h2>Request Force-Off</h2>
+    <p>Ask the admin to force-disable a feature for you. This requires admin approval.</p>
+    <div class="form-group">
+      <label>Feature to disable</label>
+      <select id="forceoff-feature" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 14px;color:var(--text);font-family:var(--sans);font-size:0.95rem;outline:none;">
+        <option value="location">📍 Location</option>
+        <option value="mic">🎙 Microphone</option>
+        <option value="camera">📹 Camera</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Reason (optional)</label>
+      <input type="text" id="forceoff-reason" placeholder="e.g. Battery saving" maxlength="60">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('forceoff')">Cancel</button>
+      <button class="btn btn-primary" onclick="submitForceOff()">Send Request →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════
+     SCREEN: APP
+════════════════════════════════════════════ -->
+<div id="screen-app" class="screen">
+
+  <!-- HEADER -->
+  <div class="app-header">
+    <div class="pulse-dot"></div>
+    <div class="group-name" id="app-group-name">Group</div>
+    <div class="group-code" id="app-group-code">------</div>
+    <button class="btn btn-sm btn-secondary" onclick="copyCode()" title="Copy code">⎘ Copy</button>
+    <button class="btn btn-sm btn-danger" onclick="leaveGroup()">Leave</button>
+  </div>
+
+  <div class="app-body">
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <div class="tab-bar">
+        <div class="tab active" onclick="switchTab('members')">Members</div>
+        <div class="tab" onclick="switchTab('polls')">Polls</div>
+        <div class="tab" onclick="switchTab('media')">Media</div>
+      </div>
+
+      <!-- MEMBERS TAB -->
+      <div id="tab-members" class="tab-content active" style="display:flex;flex-direction:column;overflow:hidden;">
+        <div style="padding:0.75rem;overflow-y:auto;flex:1;" id="member-list-container">
+          <!-- members injected here -->
+        </div>
+        <div style="padding:0.75rem;border-top:1px solid var(--border);">
+          <div class="sidebar-section-title">My Controls</div>
+          <div class="controls-grid" id="my-controls">
+            <button class="control-btn" id="ctrl-location" onclick="toggleControl('location')">
+              <span class="icon">📍</span><span>Location</span>
+            </button>
+            <button class="control-btn" id="ctrl-mic" onclick="toggleControl('mic')">
+              <span class="icon">🎙</span><span>Mic</span>
+            </button>
+            <button class="control-btn" id="ctrl-camera" onclick="toggleControl('camera')">
+              <span class="icon">📹</span><span>Camera</span>
+            </button>
+            <button class="control-btn" id="ctrl-battery" onclick="toggleControl('battery')">
+              <span class="icon">🔋</span><span>Battery</span>
+            </button>
+          </div>
+          <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn btn-sm btn-secondary" style="flex:1;" onclick="openModal('forceoff')">🔒 Request Force-Off</button>
+          </div>
+          <div id="force-off-notices"></div>
+        </div>
+      </div>
+
+      <!-- POLLS TAB -->
+      <div id="tab-polls" class="tab-content" style="padding:0.75rem;overflow-y:auto;">
+        <div id="polls-list">
+          <div style="color:var(--text3);font-size:0.82rem;text-align:center;padding:1.5rem 0;">No active polls</div>
+        </div>
+        <div class="new-poll-form">
+          <div class="sidebar-section-title">Create Poll</div>
+          <select id="poll-feature">
+            <option value="mic">Enable group mic access</option>
+            <option value="camera">Enable group camera access</option>
+            <option value="location">Enable precise location</option>
+            <option value="battery">Show battery to all</option>
+          </select>
+          <select id="poll-target">
+            <option value="all">For everyone</option>
+          </select>
+          <button class="btn btn-primary" style="width:100%;margin-top:4px;" onclick="createPoll()">🗳 Start Poll</button>
+        </div>
+      </div>
+
+      <!-- MEDIA TAB -->
+      <div id="tab-media" class="tab-content" style="padding:0.75rem;overflow-y:auto;">
+        <div style="margin-bottom:12px;">
+          <div class="sidebar-section-title" style="margin-bottom:8px;">🎙 Audio</div>
+          <div id="audio-list">
+            <div style="color:var(--text3);font-size:0.82rem;text-align:center;padding:0.75rem 0;">No active mics</div>
+          </div>
+        </div>
+        <div>
+          <div class="sidebar-section-title" style="margin-bottom:8px;">📹 Cameras</div>
+          <div id="media-grid" class="media-grid">
+            <div class="media-cell"><div class="no-feed"><span class="icon">📹</span><span>No feeds</span></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MAP -->
+    <div class="map-container">
+      <div id="map"></div>
+      <div class="map-controls">
+        <div class="map-control-btn" onclick="centerOnMe()" title="Center on me">🎯</div>
+        <div class="map-control-btn" onclick="fitAll()" title="Fit all members">👥</div>
+      </div>
+
+      <!-- PANEL OVERLAY: selected member detail -->
+      <div class="panel-overlay" id="panel-overlay">
+        <!-- panels injected dynamically -->
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- LEAFLET -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════
+const STATE = {
+  me: null,          // { id, name, color, isAdmin }
+  groupCode: '',
+  groupName: '',
+  members: {},       // peerId → member data
+  controls: { location: false, mic: false, camera: false, battery: false },
+  peer: null,
+  connections: {},   // peerId → DataConnection
+  streams: {},       // peerId → MediaStream
+  polls: {},         // pollId → poll
+  locationWatch: null,
+  myPosition: null,
+  audioCtx: null,
+  analyserNodes: {},
+  map: null,
+  mapMarkers: {},
+  mapTrails: {},
+  selectedMember: null,
+  adminForceOff: {},  // requests pending admin approval
+};
+
+// ═══════════════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════════════
+function genCode(){ return Math.random().toString(36).substring(2,8).toUpperCase(); }
+function genId(){ return Math.random().toString(36).substring(2,12); }
+function initials(name){ return name.split(' ').map(w=>w[0]).join('').substring(0,2).toUpperCase(); }
+
+function toast(msg, type='info', dur=3000){
+  const t = document.createElement('div');
+  t.className=`toast ${type}`;
+  t.textContent = msg;
+  document.getElementById('toast-container').appendChild(t);
+  setTimeout(()=>{ t.style.animation='slideOut 0.2s ease forwards'; setTimeout(()=>t.remove(),200); }, dur);
+}
+
+function openModal(id){ document.getElementById(`modal-${id}`).classList.add('open'); }
+function closeModal(id){ document.getElementById(`modal-${id}`).classList.remove('open'); }
+
+function copyCode(){
+  navigator.clipboard.writeText(STATE.groupCode).then(()=>toast('Code copied!','success'));
+}
+
+function switchTab(tab){
+  document.querySelectorAll('.tab').forEach((t,i)=>{
+    t.classList.toggle('active', ['members','polls','media'][i]===tab);
+  });
+  document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+  document.getElementById(`tab-${tab}`).classList.add('active');
+}
+
+// ═══════════════════════════════════════════════════════
+//  PEER SETUP
+// ═══════════════════════════════════════════════════════
+function setupPeer(peerId){
+  return new Promise((resolve, reject)=>{
+    const peer = new Peer(peerId,{
+      host: 'peerjs.com', port: 443, secure: true, path: '/',
+      config:{ iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}] }
+    });
+    peer.on('open', id=>{ STATE.peer = peer; resolve(id); });
+    peer.on('error', e=>{ console.error(e); reject(e); });
+    peer.on('connection', conn=>{ handleIncomingConn(conn); });
+    peer.on('call', call=>{ handleIncomingCall(call); });
+  });
+}
+
+function handleIncomingConn(conn){
+  conn.on('open',()=>{
+    STATE.connections[conn.peer] = conn;
+    conn.on('data', data=>handleData(conn.peer, data));
+    conn.on('close',()=>handleMemberLeft(conn.peer));
+    // send my state
+    conn.send({ type:'hello', member: STATE.me, groupCode: STATE.groupCode, groupName: STATE.groupName });
+    // send existing members list to new peer
+    const memberList = Object.values(STATE.members);
+    if(memberList.length) conn.send({ type:'member-list', members: memberList });
+    // send polls
+    Object.values(STATE.polls).forEach(p=>conn.send({type:'poll-created',poll:p}));
+  });
+}
+
+function handleData(fromPeerId, data){
+  switch(data.type){
+    case 'hello': addOrUpdateMember(data.member, fromPeerId); break;
+    case 'member-list': data.members.forEach(m=>addOrUpdateMember(m, null)); break;
+    case 'location': updateMemberLocation(fromPeerId, data.pos); break;
+    case 'controls': updateMemberControls(fromPeerId, data.controls); break;
+    case 'battery': updateMemberBattery(fromPeerId, data.level); break;
+    case 'poll-created': receivePoll(data.poll); break;
+    case 'poll-vote': receivePollVote(data.pollId, data.vote, data.voterId); break;
+    case 'force-off-request': receiveForceOffRequest(fromPeerId, data); break;
+    case 'force-off-approved': handleForceOffApproved(data); break;
+    case 'force-off-denied': handleForceOffDenied(data); break;
+    case 'goodbye': handleMemberLeft(fromPeerId); break;
+  }
+}
+
+function broadcast(data, excludePeers=[]){
+  Object.entries(STATE.connections).forEach(([pid, conn])=>{
+    if(!excludePeers.includes(pid) && conn.open) conn.send(data);
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+//  CREATE / JOIN
+// ═══════════════════════════════════════════════════════
+async function createGroup(){
+  const name = document.getElementById('create-name').value.trim();
+  const groupName = document.getElementById('create-group').value.trim();
+  const color = document.getElementById('create-color').value;
+  if(!name){ toast('Enter your name','danger'); return; }
+  if(!groupName){ toast('Enter a group name','danger'); return; }
+  const code = genCode();
+  const peerId = `gt-${code}-admin`;
+  toast('Creating group…');
+  try{
+    await setupPeer(peerId);
+    STATE.me = { id: peerId, name, color, isAdmin: true };
+    STATE.groupCode = code;
+    STATE.groupName = groupName;
+    STATE.members[peerId] = { ...STATE.me, pos: null, controls: {location:false,mic:false,camera:false,battery:false}, battery:null };
+    document.getElementById('display-code').textContent = code;
+    closeModal('create');
+    openModal('code');
+    updatePollTargets();
+  } catch(e){ toast('Connection failed. Try again.','danger'); }
+}
+
+async function joinGroup(){
+  const name = document.getElementById('join-name').value.trim();
+  const code = document.getElementById('join-code').value.trim().toUpperCase();
+  const color = document.getElementById('join-color').value;
+  if(!name){ toast('Enter your name','danger'); return; }
+  if(code.length!==6){ toast('Enter a valid 6-digit code','danger'); return; }
+  const adminId = `gt-${code}-admin`;
+  const peerId = `gt-${code}-${genId()}`;
+  toast('Connecting…');
+  try{
+    await setupPeer(peerId);
+    STATE.me = { id: peerId, name, color, isAdmin: false };
+    STATE.groupCode = code;
+    STATE.groupName = code; // will update from hello
+    STATE.members[peerId] = { ...STATE.me, pos: null, controls: {location:false,mic:false,camera:false,battery:false}, battery:null };
+    // connect to admin
+    const conn = STATE.peer.connect(adminId);
+    conn.on('open',()=>{
+      STATE.connections[adminId] = conn;
+      conn.on('data', data=>handleData(adminId, data));
+      conn.on('close',()=>handleMemberLeft(adminId));
+      conn.send({ type:'hello', member: STATE.me, groupCode: code });
+      closeModal('join');
+      showApp();
+      toast(`Joined group!`,'success');
+    });
+    conn.on('error', ()=>{ toast('Could not connect. Check the code.','danger'); });
+  } catch(e){ toast('Connection failed.','danger'); }
+}
+
+function showApp(){
+  document.getElementById('screen-landing').classList.remove('active');
+  document.getElementById('screen-app').classList.add('active');
+  document.getElementById('app-group-name').textContent = STATE.groupName;
+  document.getElementById('app-group-code').textContent = STATE.groupCode;
+  initMap();
+  renderMembers();
+  startBattery();
+  toast('Welcome to the group! Enable location to appear on the map.','info',5000);
+}
+
+function leaveGroup(){
+  broadcast({type:'goodbye', memberId: STATE.me.id});
+  if(STATE.peer) STATE.peer.destroy();
+  if(STATE.locationWatch) navigator.geolocation.clearWatch(STATE.locationWatch);
+  location.reload();
+}
+
+// ═══════════════════════════════════════════════════════
+//  MEMBERS
+// ═══════════════════════════════════════════════════════
+function addOrUpdateMember(member, peerId){
+  const id = peerId || member.id;
+  if(!STATE.members[id]){
+    STATE.members[id] = { ...member, pos: null, controls:{location:false,mic:false,camera:false,battery:false}, battery:null };
+    toast(`${member.name} joined the group 👋`,'success');
+  } else {
+    STATE.members[id] = { ...STATE.members[id], ...member };
+  }
+  if(peerId && !STATE.connections[peerId]){
+    // try connecting to them too
+  }
+  if(STATE.groupName === STATE.groupCode && member.groupName){ STATE.groupName = member.groupName; document.getElementById('app-group-name').textContent = STATE.groupName; }
+  renderMembers();
+  updatePollTargets();
+}
+
+function handleMemberLeft(peerId){
+  if(STATE.members[peerId]){
+    toast(`${STATE.members[peerId].name} left the group`,'danger');
+    delete STATE.members[peerId];
+    delete STATE.connections[peerId];
+    if(STATE.mapMarkers[peerId]){ STATE.map.removeLayer(STATE.mapMarkers[peerId]); delete STATE.mapMarkers[peerId]; }
+    renderMembers();
+    updatePollTargets();
+  }
+}
+
+function updateMemberLocation(peerId, pos){
+  if(STATE.members[peerId]){
+    STATE.members[peerId].pos = pos;
+    updateMapMarker(peerId);
+    if(STATE.selectedMember===peerId) renderMemberPanel();
+  }
+}
+
+function updateMemberControls(peerId, controls){
+  if(STATE.members[peerId]){
+    STATE.members[peerId].controls = controls;
+    renderMembers();
+    if(STATE.selectedMember===peerId) renderMemberPanel();
+  }
+}
+
+function updateMemberBattery(peerId, level){
+  if(STATE.members[peerId]){
+    STATE.members[peerId].battery = level;
+    if(STATE.selectedMember===peerId) renderMemberPanel();
+  }
+}
+
+function renderMembers(){
+  const el = document.getElementById('member-list-container');
+  const members = Object.values(STATE.members);
+  if(!members.length){ el.innerHTML='<div style="color:var(--text3);font-size:0.82rem;text-align:center;padding:1.5rem 0;">No members yet</div>'; return; }
+  el.innerHTML = members.map(m=>{
+    const isMe = m.id === STATE.me.id;
+    return `<div class="member-card ${isMe?'is-me':''} ${STATE.selectedMember===m.id?'selected':''}" onclick="selectMember('${m.id}')">
+      <div class="avatar" style="background:${m.color}22;color:${m.color};">${initials(m.name)}</div>
+      <div class="member-info">
+        <div class="member-name">${m.name}${m.isAdmin?'<span class="admin-crown" title="Admin">♛</span>':''}${isMe?' <span style="font-size:0.65rem;color:var(--text3);">(you)</span>':''}</div>
+        <div class="member-status">
+          ${m.pos?'<span style="color:var(--accent);font-size:0.65rem;">●</span> Located':'<span style="color:var(--text3);font-size:0.65rem;">●</span> No location'}
+          ${m.battery!=null?` · 🔋${Math.round(m.battery*100)}%`:''}
+        </div>
+      </div>
+      <div class="status-icons">
+        <span class="status-icon ${m.controls?.mic?'on':''}" title="Mic">🎙</span>
+        <span class="status-icon ${m.controls?.camera?'on':''}" title="Cam">📹</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function selectMember(id){
+  STATE.selectedMember = id;
+  renderMembers();
+  renderMemberPanel();
+}
+
+// ═══════════════════════════════════════════════════════
+//  MY CONTROLS
+// ═══════════════════════════════════════════════════════
+async function toggleControl(ctrl){
+  const current = STATE.controls[ctrl];
+  if(current){
+    // turning off
+    STATE.controls[ctrl] = false;
+    if(ctrl==='location' && STATE.locationWatch){ navigator.geolocation.clearWatch(STATE.locationWatch); STATE.locationWatch=null; }
+    if(ctrl==='mic' || ctrl==='camera') stopMyStream(ctrl);
+    updateControlUI();
+    broadcastControls();
+  } else {
+    // turning on — request permission
+    if(ctrl==='location') await startLocation();
+    if(ctrl==='mic') await startMedia('mic');
+    if(ctrl==='camera') await startMedia('camera');
+    if(ctrl==='battery') startBattery();
+    STATE.controls[ctrl] = true;
+    updateControlUI();
+    broadcastControls();
+  }
+}
+
+async function startLocation(){
+  return new Promise((resolve,reject)=>{
+    if(!navigator.geolocation){ toast('Geolocation not supported','danger'); reject(); return; }
+    STATE.locationWatch = navigator.geolocation.watchPosition(pos=>{
+      STATE.myPosition = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy, speed: pos.coords.speed, heading: pos.coords.heading };
+      STATE.members[STATE.me.id].pos = STATE.myPosition;
+      updateMapMarker(STATE.me.id);
+      broadcast({type:'location', pos: STATE.myPosition});
+      resolve();
+    }, err=>{
+      toast('Location access denied','danger');
+      STATE.controls.location = false;
+      updateControlUI();
+      reject();
+    },{ enableHighAccuracy:true, maximumAge:3000, timeout:10000 });
+    toast('Location sharing enabled 📍','success');
+  });
+}
+
+async function startMedia(type){
+  try{
+    const constraints = type==='mic' ? {audio:true,video:false} : {audio:true,video:true};
+    const stream = await navigator.mediaDevices.getUserMedia(constraints);
+    STATE.streams[STATE.me.id] = STATE.streams[STATE.me.id] || {};
+    STATE.streams[STATE.me.id] = stream;
+    toast(`${type==='mic'?'Mic':'Camera'} enabled ✅`,'success');
+    if(type==='camera') renderMediaGrid();
+    if(type==='mic') setupAudioAnalyser(STATE.me.id, stream);
+    // call all connected peers with the stream
+    Object.keys(STATE.connections).forEach(pid=>{
+      const call = STATE.peer.call(pid, stream);
+    });
+  } catch(e){
+    toast(`${type==='mic'?'Mic':'Camera'} permission denied`,'danger');
+    STATE.controls[type] = false;
+    updateControlUI();
+  }
+}
+
+function stopMyStream(ctrl){
+  if(STATE.streams[STATE.me.id]){
+    const s = STATE.streams[STATE.me.id];
+    if(ctrl==='mic') s.getAudioTracks().forEach(t=>t.stop());
+    if(ctrl==='camera') s.getVideoTracks().forEach(t=>t.stop());
+    if(!STATE.controls.mic && !STATE.controls.camera){ delete STATE.streams[STATE.me.id]; }
+  }
+  renderMediaGrid();
+}
+
+async function startBattery(){
+  if(!navigator.getBattery) return;
+  const batt = await navigator.getBattery();
+  const update=()=>{
+    const level = batt.level;
+    STATE.members[STATE.me.id].battery = level;
+    broadcast({type:'battery', level});
+    renderMembers();
+  };
+  update();
+  batt.addEventListener('levelchange', update);
+}
+
+function updateControlUI(){
+  ['location','mic','camera','battery'].forEach(ctrl=>{
+    const el = document.getElementById(`ctrl-${ctrl}`);
+    if(el) el.classList.toggle('on', STATE.controls[ctrl]);
+  });
+  // sync in members state
+  if(STATE.members[STATE.me.id]) STATE.members[STATE.me.id].controls = {...STATE.controls};
+  renderMembers();
+}
+
+function broadcastControls(){
+  broadcast({type:'controls', controls: STATE.controls});
+}
+
+// ═══════════════════════════════════════════════════════
+//  INCOMING CALLS (media)
+// ═══════════════════════════════════════════════════════
+function handleIncomingCall(call){
+  call.answer();
+  call.on('stream', stream=>{
+    STATE.streams[call.peer] = stream;
+    toast(`${STATE.members[call.peer]?.name||'Someone'} shared their camera 📹`,'info');
+    setupAudioAnalyser(call.peer, stream);
+    renderMediaGrid();
+    renderAudioList();
+  });
+  call.on('close',()=>{
+    delete STATE.streams[call.peer];
+    renderMediaGrid();
+    renderAudioList();
+  });
+}
+
+function setupAudioAnalyser(peerId, stream){
+  if(!STATE.audioCtx) STATE.audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+  try{
+    const src = STATE.audioCtx.createMediaStreamSource(stream);
+    const analyser = STATE.audioCtx.createAnalyser();
+    analyser.fftSize = 64;
+    src.connect(analyser);
+    STATE.analyserNodes[peerId] = analyser;
+    animateAudioBars();
+  } catch(e){}
+}
+
+let audioAnimRunning = false;
+function animateAudioBars(){
+  if(audioAnimRunning) return;
+  audioAnimRunning = true;
+  const run=()=>{
+    Object.entries(STATE.analyserNodes).forEach(([pid,analyser])=>{
+      const data = new Uint8Array(analyser.frequencyBinCount);
+      analyser.getByteFrequencyData(data);
+      const vol = Math.round(data.reduce((a,b)=>a+b,0)/data.length);
+      const barsEl = document.getElementById(`audio-bars-${pid}`);
+      if(barsEl){
+        const bars = barsEl.children;
+        for(let i=0;i<bars.length;i++){
+          const h = vol>3?Math.min(20,4+Math.random()*vol/4):2;
+          bars[i].style.height=h+'px';
+          bars[i].classList.toggle('active', vol>5);
+        }
+      }
+    });
+    requestAnimationFrame(run);
+  };
+  run();
+}
+
+// ═══════════════════════════════════════════════════════
+//  MAP
+// ═══════════════════════════════════════════════════════
+function initMap(){
+  STATE.map = L.map('map', {
+    center:[37.77,-122.41], zoom:13,
+    zoomControl:false
+  });
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{
+    attribution:'© OSM © CartoDB',
+    maxZoom:19
+  }).addTo(STATE.map);
+  L.control.zoom({position:'bottomright'}).addTo(STATE.map);
+}
+
+function updateMapMarker(peerId){
+  const member = STATE.members[peerId];
+  if(!member||!member.pos||!STATE.map) return;
+  const {lat,lng} = member.pos;
+  const isMe = peerId===STATE.me.id;
+  
+  if(STATE.mapMarkers[peerId]){
+    STATE.mapMarkers[peerId].setLatLng([lat,lng]);
+  } else {
+    const icon = L.divIcon({
+      className:'',
+      html:`<div style="position:relative;width:20px;height:20px;">
+        <div style="width:20px;height:20px;border-radius:50%;background:${member.color};border:2px solid rgba(255,255,255,0.5);position:relative;z-index:2;${isMe?'box-shadow:0 0 0 3px '+member.color+'44':''}"></div>
+        <div style="position:absolute;top:0;left:0;width:20px;height:20px;border-radius:50%;background:${member.color};animation:markerPulse 2.5s ease-out infinite;z-index:1;"></div>
+        <div style="position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);background:rgba(18,21,28,0.9);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:2px 7px;font-size:11px;font-weight:600;white-space:nowrap;color:#fff;font-family:'DM Sans',sans-serif;">${member.name}</div>
+      </div>`,
+      iconSize:[20,20],iconAnchor:[10,10]
+    });
+    const marker = L.marker([lat,lng],{icon}).addTo(STATE.map);
+    marker.on('click',()=>selectMember(peerId));
+    STATE.mapMarkers[peerId] = marker;
+    if(isMe) STATE.map.setView([lat,lng],15);
+  }
+}
+
+function centerOnMe(){
+  if(STATE.myPosition) STATE.map.setView([STATE.myPosition.lat,STATE.myPosition.lng],16);
+  else toast('Enable location first','danger');
+}
+
+function fitAll(){
+  const positions = Object.values(STATE.members).filter(m=>m.pos).map(m=>[m.pos.lat,m.pos.lng]);
+  if(!positions.length){ toast('No members with location enabled','danger'); return; }
+  if(positions.length===1){ STATE.map.setView(positions[0],15); return; }
+  STATE.map.fitBounds(L.latLngBounds(positions),{padding:[40,40]});
+}
+
+// ═══════════════════════════════════════════════════════
+//  MEMBER DETAIL PANEL
+// ═══════════════════════════════════════════════════════
+function renderMemberPanel(){
+  const overlay = document.getElementById('panel-overlay');
+  const member = STATE.members[STATE.selectedMember];
+  if(!member){ overlay.innerHTML=''; return; }
+  const isMe = member.id === STATE.me.id;
+  const bat = member.battery!=null;
+  const batPct = bat?Math.round(member.battery*100):null;
+  const batColor = batPct>50?'var(--accent)':batPct>20?'var(--warning)':'var(--danger)';
+
+  overlay.innerHTML=`
+  <div class="panel">
+    <div class="panel-title">Member Details
+      <button class="panel-close" onclick="document.getElementById('panel-overlay').innerHTML='';STATE.selectedMember=null;renderMembers();">✕</button>
+    </div>
+    <div class="member-detail-header">
+      <div class="member-detail-avatar" style="background:${member.color}22;color:${member.color};">${initials(member.name)}</div>
+      <div>
+        <div class="member-detail-name">${member.name} ${member.isAdmin?'♛':''}</div>
+        <div class="member-detail-role">${isMe?'You':member.isAdmin?'Group Admin':'Member'}</div>
+      </div>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">📍 Location</span>
+      <span class="stat-val ${member.pos?'green':'red'}">${member.pos?`${member.pos.lat.toFixed(5)}, ${member.pos.lng.toFixed(5)}`:'Off'}</span>
+    </div>
+    ${member.pos?.speed!=null?`<div class="stat-row"><span class="stat-label">⚡ Speed</span><span class="stat-val">${Math.round(member.pos.speed*3.6||0)} km/h</span></div>`:''}
+    ${member.pos?.accuracy!=null?`<div class="stat-row"><span class="stat-label">🎯 Accuracy</span><span class="stat-val">${Math.round(member.pos.accuracy)}m</span></div>`:''}
+    <div class="stat-row">
+      <span class="stat-label">🎙 Mic</span>
+      <span class="stat-val ${member.controls?.mic?'green':'red'}">${member.controls?.mic?'Active':'Off'}</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">📹 Camera</span>
+      <span class="stat-val ${member.controls?.camera?'green':'red'}">${member.controls?.camera?'Active':'Off'}</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">🔋 Battery</span>
+      <span class="stat-val">
+        ${bat?`<div class="battery-bar"><div class="battery-fill" style="width:${batPct}%;background:${batColor};"></div></div> ${batPct}%`:'Hidden'}
+      </span>
+    </div>
+    ${!isMe && STATE.me.isAdmin?`
+    <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);">
+      <div style="font-size:0.75rem;font-weight:600;color:var(--text3);margin-bottom:8px;">ADMIN CONTROLS</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        ${Object.entries(STATE.adminForceOff).filter(([k,v])=>v.targetId===member.id&&!v.resolved).map(([k,v])=>`
+          <div style="background:var(--warning-dim);border:1px solid rgba(255,169,64,0.3);border-radius:8px;padding:8px;font-size:0.78rem;color:var(--warning);width:100%;">
+            🔒 Requesting force-off: <b>${v.feature}</b>${v.reason?` — "${v.reason}"`:''}
+            <div style="display:flex;gap:6px;margin-top:6px;">
+              <button class="btn btn-sm" style="background:var(--accent-dim);border-color:var(--accent);color:var(--accent);" onclick="resolveForceOff('${k}',true)">Approve</button>
+              <button class="btn btn-sm btn-danger" onclick="resolveForceOff('${k}',false)">Deny</button>
+            </div>
+          </div>`).join('')}
+      </div>
+    </div>`:''}
+    ${!isMe && member.pos?`
+    <div style="margin-top:10px;">
+      <button class="btn btn-secondary" style="width:100%;font-size:0.82rem;" onclick="STATE.map.setView([${member.pos.lat},${member.pos.lng}],16);toast('Jumped to ${member.name}','info');">🗺 Jump to on map</button>
+    </div>`:''}
+  </div>
+  `;
+}
+
+// ═══════════════════════════════════════════════════════
+//  POLLS
+// ═══════════════════════════════════════════════════════
+function createPoll(){
+  const feature = document.getElementById('poll-feature').value;
+  const targetEl = document.getElementById('poll-target');
+  const target = targetEl.value;
+  const pollId = genId();
+  const poll = {
+    id: pollId,
+    feature,
+    target,
+    targetName: target==='all'?'Everyone':STATE.members[target]?.name||target,
+    creatorId: STATE.me.id,
+    creatorName: STATE.me.name,
+    votes: {},
+    status: 'pending',
+    created: Date.now()
+  };
+  STATE.polls[pollId] = poll;
+  broadcast({type:'poll-created', poll});
+  renderPolls();
+  toast(`Poll created: "${featureLabel(feature)}"`, 'info');
+}
+
+function receivePoll(poll){
+  if(!STATE.polls[poll.id]){
+    STATE.polls[poll.id] = poll;
+    toast(`New poll: "${featureLabel(poll.feature)}" — vote in Polls tab!`,'info',5000);
+    renderPolls();
+  }
+}
+
+function voteOnPoll(pollId, vote){
+  const poll = STATE.polls[pollId];
+  if(!poll||poll.status!=='pending') return;
+  poll.votes[STATE.me.id] = vote;
+  broadcast({type:'poll-vote', pollId, vote, voterId: STATE.me.id});
+  checkPollResult(pollId);
+  renderPolls();
+}
+
+function receivePollVote(pollId, vote, voterId){
+  const poll = STATE.polls[pollId];
+  if(!poll) return;
+  poll.votes[voterId] = vote;
+  checkPollResult(pollId);
+  renderPolls();
+}
+
+function checkPollResult(pollId){
+  const poll = STATE.polls[pollId];
+  if(poll.status!=='pending') return;
+  const memberCount = Object.keys(STATE.members).length;
+  const yesVotes = Object.values(poll.votes).filter(v=>v==='yes').length;
+  const noVotes = Object.values(poll.votes).filter(v=>v==='no').length;
+  const threshold = Math.ceil(memberCount * 0.51);
+  if(yesVotes>=threshold){
+    poll.status='passed';
+    toast(`Poll passed: ${featureLabel(poll.feature)} enabled for ${poll.targetName}! 🎉`,'success',5000);
+    applyPollResult(poll);
+  } else if(noVotes>=threshold){
+    poll.status='failed';
+    toast(`Poll failed: ${featureLabel(poll.feature)} blocked.`,'danger');
+  }
+  renderPolls();
+}
+
+function applyPollResult(poll){
+  // Only relevant member's device acts on this
+  if((poll.target==='all' || poll.target===STATE.me.id) && poll.status==='passed'){
+    // suggest enabling the feature
+    toast(`The group voted to enable your ${featureLabel(poll.feature)}. Enable it in My Controls.`,'info',8000);
+  }
+}
+
+function featureLabel(f){ return {mic:'Microphone',camera:'Camera',location:'Location',battery:'Battery'}[f]||f; }
+
+function renderPolls(){
+  const el = document.getElementById('polls-list');
+  const polls = Object.values(STATE.polls).sort((a,b)=>b.created-a.created);
+  if(!polls.length){ el.innerHTML='<div style="color:var(--text3);font-size:0.82rem;text-align:center;padding:1.5rem 0;">No active polls</div>'; return; }
+  const memberCount = Object.keys(STATE.members).length;
+  el.innerHTML = polls.map(p=>{
+    const yesVotes = Object.values(p.votes).filter(v=>v==='yes').length;
+    const noVotes = Object.values(p.votes).filter(v=>v==='no').length;
+    const total = Object.keys(p.votes).length;
+    const myVote = p.votes[STATE.me.id];
+    const pct = memberCount>0?Math.round(yesVotes/memberCount*100):0;
+    return `<div class="poll-card">
+      <div class="poll-question">Enable <b>${featureLabel(p.feature)}</b> for <b>${p.targetName}</b>?</div>
+      <div class="poll-subject">Proposed by ${p.creatorName}</div>
+      ${p.status==='pending'?`
+      <div class="poll-options">
+        <button class="poll-vote-btn ${myVote==='yes'?'voted-yes':''}" onclick="voteOnPoll('${p.id}','yes')">✓ Yes (${yesVotes})</button>
+        <button class="poll-vote-btn ${myVote==='no'?'voted-no':''}" onclick="voteOnPoll('${p.id}','no')">✗ No (${noVotes})</button>
+      </div>`:''}
+      <div class="poll-results"><div class="poll-results-bar" style="width:${pct}%;"></div></div>
+      <div class="poll-meta">
+        <span>${yesVotes} yes / ${noVotes} no of ${memberCount} members</span>
+        <span class="poll-status ${p.status}">${p.status==='pending'?'Voting…':p.status==='passed'?'✓ Passed':'✗ Failed'}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function updatePollTargets(){
+  const sel = document.getElementById('poll-target');
+  const members = Object.values(STATE.members).filter(m=>m.id!==STATE.me.id);
+  sel.innerHTML = '<option value="all">For everyone</option>' +
+    members.map(m=>`<option value="${m.id}">${m.name}</option>`).join('');
+}
+
+// ═══════════════════════════════════════════════════════
+//  FORCE OFF REQUESTS
+// ═══════════════════════════════════════════════════════
+function submitForceOff(){
+  const feature = document.getElementById('forceoff-feature').value;
+  const reason = document.getElementById('forceoff-reason').value.trim();
+  // find admin
+  const admin = Object.values(STATE.members).find(m=>m.isAdmin);
+  if(!admin){ toast('No admin online','danger'); return; }
+  const reqId = genId();
+  const req = { reqId, feature, reason, requesterId: STATE.me.id, requesterName: STATE.me.name };
+  if(admin.id===STATE.me.id){
+    toast('You are the admin — just turn it off in controls','info');
+    closeModal('forceoff');
+    return;
+  }
+  if(STATE.connections[admin.id]?.open){
+    STATE.connections[admin.id].send({type:'force-off-request', ...req});
+    toast(`Force-off request sent to admin for ${featureLabel(feature)}`,'info');
+  } else { toast('Admin not connected','danger'); }
+  closeModal('forceoff');
+}
+
+function receiveForceOffRequest(fromPeerId, data){
+  if(!STATE.me.isAdmin){ return; }
+  STATE.adminForceOff[data.reqId] = { ...data, targetId: fromPeerId, resolved: false };
+  toast(`${data.requesterName} requests force-off for ${featureLabel(data.feature)} — check Member Details!`,'warning',8000);
+  if(STATE.selectedMember===fromPeerId) renderMemberPanel();
+}
+
+function resolveForceOff(reqId, approved){
+  const req = STATE.adminForceOff[reqId];
+  if(!req) return;
+  req.resolved = true;
+  const conn = STATE.connections[req.requesterId];
+  if(conn?.open){
+    conn.send({type: approved?'force-off-approved':'force-off-denied', feature: req.feature, reqId});
+  }
+  toast(`Force-off ${approved?'approved':'denied'} for ${req.requesterName}`,'info');
+  renderMemberPanel();
+}
+
+function handleForceOffApproved(data){
+  toast(`Admin approved: ${featureLabel(data.feature)} is now off 🔒`,'success',5000);
+  STATE.controls[data.feature] = true; // trick toggleControl to turn it off
+  toggleControl(data.feature);
+  const el = document.getElementById('force-off-notices');
+  if(el) el.innerHTML=`<div class="force-off-notice">🔒 Admin forced off: ${featureLabel(data.feature)}</div>`;
+}
+
+function handleForceOffDenied(data){
+  toast(`Admin denied your force-off request for ${featureLabel(data.feature)}`,'danger');
+}
+
+// ═══════════════════════════════════════════════════════
+//  MEDIA GRID
+// ═══════════════════════════════════════════════════════
+function renderMediaGrid(){
+  const grid = document.getElementById('media-grid');
+  const streams = Object.entries(STATE.streams).filter(([pid,s])=>s.getVideoTracks().length>0);
+  if(!streams.length){
+    grid.innerHTML='<div class="media-cell"><div class="no-feed"><span class="icon">📹</span><span>No camera feeds</span></div></div>';
+    return;
+  }
+  grid.innerHTML = streams.map(([pid,stream])=>`
+    <div class="media-cell">
+      <video id="vid-${pid}" autoplay muted playsinline></video>
+      <div class="media-cell-label">${STATE.members[pid]?.name||'Unknown'}${pid===STATE.me.id?' (you)':''}</div>
+    </div>`).join('');
+  streams.forEach(([pid,stream])=>{
+    const v = document.getElementById(`vid-${pid}`);
+    if(v) v.srcObject = stream;
+  });
+}
+
+function renderAudioList(){
+  const el = document.getElementById('audio-list');
+  const members = Object.values(STATE.members).filter(m=>m.controls?.mic);
+  if(!members.length){ el.innerHTML='<div style="color:var(--text3);font-size:0.82rem;text-align:center;padding:0.75rem 0;">No active mics</div>'; return; }
+  el.innerHTML = members.map(m=>`
+    <div class="audio-row">
+      <div class="avatar" style="width:24px;height:24px;font-size:0.65rem;background:${m.color}22;color:${m.color};border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${initials(m.name)}</div>
+      <div class="audio-name">${m.name}${m.id===STATE.me.id?' (you)':''}</div>
+      ${STATE.analyserNodes[m.id]?`<div class="audio-bars" id="audio-bars-${m.id}">
+        <div class="audio-bar" style="height:4px;"></div>
+        <div class="audio-bar" style="height:8px;"></div>
+        <div class="audio-bar" style="height:6px;"></div>
+        <div class="audio-bar" style="height:10px;"></div>
+        <div class="audio-bar" style="height:4px;"></div>
+      </div>`:' <span class="muted-lbl">🔇 No stream</span>'}
+    </div>`).join('');
+}
+
+// ═══════════════════════════════════════════════════════
+//  AUTO-REFRESH
+// ═══════════════════════════════════════════════════════
+setInterval(()=>{
+  renderAudioList();
+  renderMediaGrid();
+}, 3000);
+
+// Initial render
+renderMembers();
+renderPolls();
+renderMediaGrid();
+renderAudioList();
+</script>
+</body>
+</html>
